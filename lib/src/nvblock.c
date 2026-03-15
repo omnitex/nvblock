@@ -250,6 +250,37 @@ static uint32_t meta_get_alt(const uint8_t *meta, uint32_t d)
 	return (uint32_t)nvb_get16(meta + off);
 }
 
+/*
+ * Direct map array (loc[])
+ * ------------------------
+ * Each metadata block holds a "direct map": an array of physical block
+ * addresses, one per virtual block that shares the same address prefix.
+ *
+ * Virtual block address is split (e.g. dmmsk = 0x3F => 6 low bits):
+ *
+ *   virtual_addr  =  t_ap  |  t_mp
+ *                    (tree)   (index)
+ *   e.g. 0x1234  =  0x1200  |  0x34
+ *
+ *   t_ap (address prefix): used to find the right metadata block via the
+ *   radix tree.  t_mp (map position): index into this block's loc[].
+ *
+ *   +------------------+  radix tree finds metadata block with target=t_ap
+ *   | metadata block   |
+ *   | target = t_ap    |
+ *   | alt[0..14]       |
+ *   | loc[0]  = phys?  |  <- t_mp=0
+ *   | loc[1]  = phys?  |  <- t_mp=1
+ *   | ...              |
+ *   | loc[t_mp]= phys  |  <- physical block for this virtual block
+ *   | ...              |
+ *   | loc[dmmsk]= ...  |
+ *   +------------------+
+ *
+ * So: one metadata block maps (dmmsk+1) consecutive virtual blocks
+ * (those with the same upper bits); loc[t_mp] is the physical block.
+ */
+
 /* Set physical block location in the direct map array.
  * The direct map array stores physical block addresses for virtual blocks
  * that share the same address prefix (upper bits). The position 'p' is
